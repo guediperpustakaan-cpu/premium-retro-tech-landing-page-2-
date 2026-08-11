@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const PRODUCTS = [
   {
@@ -144,6 +144,8 @@ export default function App() {
   const [cart, setCart] = useState(0);
   const heroRef = useRef<HTMLDivElement>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [donateOpen, setDonateOpen] = useState(false);
+  const [selectedAmount, setSelectedAmount] = useState<number | null>(null);
 
   useEffect(() => {
     const handleMouse = (e: MouseEvent) => {
@@ -167,10 +169,57 @@ export default function App() {
     }
   };
 
+  const DONATION_AMOUNTS = [6000, 12000, 18000, 24000, 36000, 60000];
+
+  const formatIdr = (n: number) =>
+    new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      minimumFractionDigits: 0,
+    }).format(n);
+
+  const DonateQR = useMemo(() => {
+    const cells: boolean[][] = [];
+    for (let r = 0; r < 25; r++) {
+      cells[r] = [];
+      for (let c = 0; c < 25; c++) {
+        const inFinder =
+          (r < 7 && c < 7) || (r < 7 && c > 17) || (r > 17 && c < 7);
+        const inInner =
+          (r > 1 && r < 5 && c > 1 && c < 5) ||
+          (r > 1 && r < 5 && c > 19 && c < 23) ||
+          (r > 19 && r < 23 && c > 1 && c < 5);
+        if (inFinder) {
+          cells[r][c] = !inInner;
+        } else {
+          cells[r][c] = ((r * 31 + c * 17 + (selectedAmount || 0)) % 3) !== 0;
+        }
+      }
+    }
+    return (
+      <svg viewBox="0 0 200 200" className="w-full h-full">
+        {cells.map((row, r) =>
+          row.map((filled, c) =>
+            filled ? (
+              <rect
+                key={`${r}-${c}`}
+                x={c * 8}
+                y={r * 8}
+                width="7"
+                height="7"
+                fill="#141413"
+              />
+            ) : null
+          )
+        )}
+      </svg>
+    );
+  }, [selectedAmount]);
+
   return (
     <div className="min-h-screen bg-[#FFFCF5] text-[#141413] selection:bg-[#FF5A1F] selection:text-white overflow-x-clip">
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,ital,wght@9..144,0..1,600;9..144,1,600&family=Space+Grotesk:wght@400;500;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,ital,wght:9..144,0..1,600;9..144,1,600&family=Space+Grotesk:wght@400;500;700&display=swap');
         html { scroll-behavior: smooth; }
         body { font-family: "Space Grotesk", "Inter", sans-serif; }
         .display { font-family: "Fraunces", serif; }
@@ -179,6 +228,8 @@ export default function App() {
         @keyframes reel { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
         @keyframes tape-move { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+        @keyframes widget-in { from { opacity: 0; transform: translateY(12px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .widget-panel { animation: widget-in 0.2s ease-out; }
       `}</style>
 
       {/* NAVBAR */}
@@ -925,6 +976,101 @@ export default function App() {
           <div className="text-[11px] opacity-60">214 unit lagi — free ongkir</div>
         </div>
         <a href="#pricing" className="rounded-full bg-white px-5 py-2.5 text-[13px] font-bold text-black">Beli</a>
+      </div>
+
+      {/* Trakteer-style Floating Widget */}
+      <div className="fixed bottom-20 right-4 z-50 md:bottom-6 md:right-6 flex flex-col items-end">
+        {donateOpen && (
+          <div className="mb-3 w-[320px] max-w-[calc(100vw-40px)] rounded-2xl border border-black/10 bg-white p-5 shadow-[0_20px_50px_rgba(0,0,0,0.18)] widget-panel">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h4 className="text-[14px] font-bold">Dukung REKAM</h4>
+                <p className="text-[11px] leading-tight text-[#6B6762] mt-1">
+                  Web app ini gratis &amp; bebas iklan. Kopi kecil, server tetap jalan.
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  setDonateOpen(false);
+                  setSelectedAmount(null);
+                }}
+                className="h-7 w-7 shrink-0 rounded-full border border-black/10 flex items-center justify-center text-[12px] hover:bg-black/5 transition"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-4">
+              <div className="text-[10px] font-bold tracking-widest uppercase opacity-40 mb-2">
+                Pilih Nominal
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {DONATION_AMOUNTS.map((amt) => (
+                  <button
+                    key={amt}
+                    onClick={() => setSelectedAmount(amt)}
+                    className={`rounded-full border py-2 text-[12px] font-semibold transition ${
+                      selectedAmount === amt
+                        ? "border-[#141413] bg-[#141413] text-white"
+                        : "border-black/10 bg-white hover:bg-black/5"
+                    }`}
+                  >
+                    {formatIdr(amt)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {selectedAmount && (
+              <div className="mt-4 pt-4 border-t border-black/5 flex flex-col items-center gap-3">
+                <div className="text-[11px] font-medium text-[#6B6762]">
+                  Scan QR untuk traktir
+                </div>
+                <div className="w-36 h-36 bg-[#FFFCF5] border border-black/5 rounded-xl p-2">
+                  {DonateQR}
+                </div>
+                <div className="text-center">
+                  <div className="text-[13px] font-bold">
+                    {formatIdr(selectedAmount)}
+                  </div>
+                  <div className="text-[10px] text-[#6B6762]">
+                    Atau klik tombol di bawah
+                  </div>
+                </div>
+                <a
+                  href={`https://trakteer.id/perpus_opera/donate?amount=${selectedAmount}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full rounded-full bg-[#FF5A1F] py-2.5 text-[13px] font-bold text-white text-center hover:bg-[#ff6a33] transition"
+                >
+                  Traktir via Trakteer
+                </a>
+              </div>
+            )}
+
+            <div className="mt-4 pt-3 border-t border-black/5 flex items-center justify-between">
+              <a
+                href="https://github.com/guediperpustakaan-cpu/premium-retro-tech-landing-page-2-"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] font-semibold text-[#6B6762] hover:text-black underline underline-offset-2"
+              >
+                Download Source Code
+              </a>
+              <span className="text-[10px] text-[#6B6762]">
+                Open Source by MZF — 2026
+              </span>
+            </div>
+          </div>
+        )}
+
+        <button
+          onClick={() => setDonateOpen(!donateOpen)}
+          className="h-14 w-14 rounded-full bg-[#141413] text-white shadow-[0_8px_24px_rgba(0,0,0,0.25)] flex items-center justify-center hover:scale-105 transition-transform"
+          title="Kopi untuk REKAM"
+        >
+          <span className="text-2xl">☕</span>
+        </button>
       </div>
     </div>
   );
